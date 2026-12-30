@@ -14,7 +14,7 @@ export class ScheduleImportClient {
   }
 
   static async recognizeUri(uri: string): Promise<ScheduleImportResult> {
-    const bytes: Uint8Array = ScheduleImportClient.readImage(uri);
+    const bytes: Uint8Array = await ScheduleImportClient.readImage(uri);
     console.info(`ScheduleImport: selected image (${bytes.byteLength} bytes)`);
     try {
       // Core Vision already owns its recognition timeout. A short client-side race can
@@ -56,16 +56,16 @@ export class ScheduleImportClient {
     }
   }
 
-  private static readImage(uri: string): Uint8Array {
+  private static async readImage(uri: string): Promise<Uint8Array> {
     let file: fileIo.File | undefined = undefined;
     try {
-      file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
-      const size: number = fileIo.statSync(file.fd).size;
+      file = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+      const size: number = (await fileIo.stat(file.fd)).size;
       if (size <= 0 || size > 8 * 1024 * 1024) {
         throw new Error('请选择小于 8MB 的课表截图');
       }
       const buffer: ArrayBuffer = new ArrayBuffer(size);
-      const readSize: number = fileIo.readSync(file.fd, buffer);
+      const readSize: number = await fileIo.read(file.fd, buffer);
       if (readSize <= 0) {
         throw new Error('无法读取所选课表图片');
       }
@@ -79,7 +79,7 @@ export class ScheduleImportClient {
     } finally {
       if (file !== undefined) {
         try {
-          fileIo.closeSync(file);
+          await fileIo.close(file);
         } catch (error) {
           console.error(`ScheduleImport: failed to close selected image: ${error}`);
         }
