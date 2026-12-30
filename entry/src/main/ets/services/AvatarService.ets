@@ -38,13 +38,13 @@ export class AvatarService {
     const sourceUri: string = await AvatarService.selectImage();
     let source: fileIo.File | undefined = undefined;
     try {
-      source = fileIo.openSync(sourceUri, fileIo.OpenMode.READ_ONLY);
-      const size: number = fileIo.statSync(source.fd).size;
+      source = await fileIo.open(sourceUri, fileIo.OpenMode.READ_ONLY);
+      const size: number = (await fileIo.stat(source.fd)).size;
       if (size <= 0 || size > 10 * 1024 * 1024) {
         throw new Error('请选择小于10MB的头像图片');
       }
       const destination: string = `${context.filesDir}/profile_avatar_${Date.now()}`;
-      fileIo.copyFileSync(source.fd, destination);
+      await fileIo.copyFile(source.fd, destination);
       // Guest-to-account copies may still reference the old immutable avatar file.
       // Keep it until an explicit archive deletion can determine all references.
       return `file://${destination}`;
@@ -57,7 +57,7 @@ export class AvatarService {
     } finally {
       if (source !== undefined) {
         try {
-          fileIo.closeSync(source);
+          await fileIo.close(source);
         } catch (error) {
           console.error(`AvatarService: failed to close selected image: ${error}`);
         }
